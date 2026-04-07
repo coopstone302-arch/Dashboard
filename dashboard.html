@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stroke Survivor Home Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface2: #f1efe9;
+    --border: rgba(0,0,0,0.10);
+    --text: #1a1a18;
+    --text2: #6b6b66;
+    --text3: #9e9e99;
+    --blue: #2f7fc1;
+    --green: #3b7a2a;
+    --amber: #b06e10;
+    --red: #b02828;
+    --blue-bg: #e8f2fa;
+    --green-bg: #eaf3de;
+    --amber-bg: #faeedd;
+    --red-bg: #fcebeb;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+
+  /* ---- Layout ---- */
+  .app { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+  .header { display: flex; align-items: flex-start; justify-content: space-between;
+            flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .patient-info h1 { font-size: 18px; font-weight: 600; }
+  .patient-info .sub { font-size: 13px; color: var(--text2); margin-top: 2px; }
+  .controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+
+  /* ---- Tabs ---- */
+  .tabs { display: flex; gap: 4px; background: var(--surface2);
+          border-radius: var(--radius-sm); padding: 3px; }
+  .tab { padding: 6px 18px; font-size: 13px; border: none; background: transparent;
+         border-radius: 4px; cursor: pointer; color: var(--text2); transition: all 0.15s; }
+  .tab.active { background: var(--surface); color: var(--text); font-weight: 500;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+  /* ---- Scenario selector ---- */
+  .scenario-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .scenario-bar label { font-size: 12px; color: var(--text2); }
+  .sbn { padding: 4px 14px; font-size: 12px; border: 1px solid var(--border);
+         border-radius: 99px; background: transparent; cursor: pointer; color: var(--text2); transition: all 0.12s; }
+  .sbn:hover { background: var(--surface2); }
+  .sbn.active { background: var(--blue-bg); color: var(--blue); border-color: var(--blue); font-weight: 500; }
+
+  /* ---- Cards ---- */
+  .card { background: var(--surface); border-radius: var(--radius);
+          border: 1px solid var(--border); padding: 16px 18px; }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--text2);
+                text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; }
+
+  /* ---- Metric cards ---- */
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr));
+                 gap: 10px; margin-bottom: 14px; }
+  .mc { background: var(--surface2); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .mc .lbl { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .mc .val { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1; }
+  .mc .unit { font-size: 13px; color: var(--text2); }
+  .mc .tr { font-size: 11px; margin-top: 5px; }
+  .tr.up { color: var(--green); } .tr.down { color: var(--red); } .tr.neutral { color: var(--text3); }
+
+  /* ---- Grid layouts ---- */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .one-col { margin-bottom: 14px; }
+  @media (max-width: 620px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ---- ADL bars ---- */
+  .adl-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  .adl-row:last-child { margin-bottom: 0; }
+  .adl-lbl { font-size: 12px; color: var(--text); width: 120px; flex-shrink: 0; }
+  .adl-bg { flex: 1; height: 9px; border-radius: 5px; background: var(--surface2); overflow: hidden; }
+  .adl-fill { height: 100%; border-radius: 5px; transition: width 0.5s ease; }
+  .adl-pct { font-size: 12px; color: var(--text2); width: 34px; text-align: right; }
+
+  /* ---- Timeline ---- */
+  .tl-item { display: flex; gap: 0; align-items: stretch; min-height: 38px; }
+  .tl-time { font-size: 11px; color: var(--text3); width: 42px; flex-shrink: 0; padding-top: 11px; }
+  .tl-col { display: flex; flex-direction: column; align-items: center; width: 20px; flex-shrink: 0; }
+  .tl-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 13px; flex-shrink: 0; }
+  .tl-line { flex: 1; width: 1px; background: var(--border); margin-top: 2px; }
+  .tl-item:last-child .tl-line { display: none; }
+  .tl-body { flex: 1; padding: 8px 0 8px 10px; }
+  .tl-event { font-size: 13px; color: var(--text); }
+  .tl-detail { font-size: 11px; color: var(--text2); margin-top: 1px; }
+
+  /* ---- Alerts ---- */
+  .alert { border-radius: var(--radius-sm); padding: 10px 14px;
+           font-size: 13px; border-left: 3px solid; margin-bottom: 8px; }
+  .alert:last-child { margin-bottom: 0; }
+  .alert.success { background: var(--green-bg); color: #2a5a1e; border-color: var(--green); }
+  .alert.warn    { background: var(--amber-bg); color: #7a4a0a; border-color: var(--amber); }
+  .alert.danger  { background: var(--red-bg);   color: #8a1e1e; border-color: var(--red); }
+  .alert.info    { background: var(--blue-bg);  color: #1a4e7a; border-color: var(--blue); }
+  .alert .al { font-weight: 600; margin-bottom: 2px; font-size: 12px; }
+
+  /* ---- Heatmap ---- */
+  .heatmap { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+  .hm-cell { border-radius: 4px; aspect-ratio: 1; display: flex; align-items: center;
+             justify-content: center; font-size: 10px; font-weight: 600; color: white; }
+
+  /* ---- Stats table ---- */
+  .stat-row { display: flex; justify-content: space-between; align-items: center;
+              padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .sn { font-size: 13px; color: var(--text); }
+  .sv { font-size: 13px; font-weight: 500; color: var(--text); }
+
+  /* ---- Med boxes ---- */
+  .med-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; }
+  .med-cell { border-radius: var(--radius-sm); padding: 10px 6px; text-align: center;
+              border: 1px solid var(--border); }
+  .med-day { font-size: 10px; margin-bottom: 4px; font-weight: 500; }
+  .med-icon { font-size: 15px; }
+
+  /* ---- Loading ---- */
+  #loader { text-align: center; padding: 60px; color: var(--text2); font-size: 15px; }
+
+  /* ---- View sections ---- */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .score-badge { display: inline-block; padding: 3px 12px; border-radius: 99px;
+                 font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="loader">Loading dashboard data...</div>
+  <div id="main" style="display:none;">
+
+    <div class="header">
+      <div class="patient-info">
+        <h1>Margaret T., 68</h1>
+        <div class="sub">Ischemic stroke · 14 months post-discharge · Home monitoring active</div>
+      </div>
+      <div class="controls">
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('patient')">Patient</button>
+          <button class="tab"        onclick="switchTab('family')">Family</button>
+          <button class="tab"        onclick="switchTab('care')">Care team</button>
+        </div>
+        <div class="scenario-bar">
+          <label>Scenario:</label>
+          <button class="sbn active" onclick="loadScenario('high_independence')">High independence</button>
+          <button class="sbn"        onclick="loadScenario('moderate_support')">Moderate support</button>
+          <button class="sbn"        onclick="loadScenario('declining_function')">Declining function</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PATIENT VIEW ===== -->
+    <div class="view active" id="view-patient">
+      <div class="metric-grid" id="p-metrics"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Today's activities</div>
+          <div id="p-adl"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Your day so far</div>
+          <div id="p-timeline"></div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Messages from your care team</div>
+          <div id="p-alerts"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Your movement this week</div>
+          <div style="position:relative;height:130px;"><canvas id="p-gait-chart"></canvas></div>
+          <div id="p-gait-note" style="font-size:11px;color:var(--text2);margin-top:8px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== FAMILY VIEW ===== -->
+    <div class="view" id="view-family">
+      <div class="metric-grid" id="f-metrics"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Things to know today</div>
+          <div id="f-alerts"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">This week at a glance</div>
+          <div style="margin-bottom:8px;" id="f-hm-days"></div>
+          <div class="heatmap" id="f-heatmap"></div>
+          <div style="font-size:10px;color:var(--text3);margin-top:8px;">
+            Color = overall ADL score for that day. Green ≥ 80%, amber 55–79%, red &lt; 55%
+          </div>
+        </div>
+      </div>
+      <div class="one-col">
+        <div class="card">
+          <div class="card-title">Independence trends — last 4 weeks</div>
+          <div style="position:relative;height:180px;"><canvas id="f-trend-chart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== CARE TEAM VIEW ===== -->
+    <div class="view" id="view-care">
+      <div class="metric-grid" id="c-metrics"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">ADL independence — 7-day average</div>
+          <div id="c-adl"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Clinical alerts</div>
+          <div id="c-alerts"></div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Gait speed trend — 12 weeks</div>
+          <div style="position:relative;height:160px;"><canvas id="c-gait-chart"></canvas></div>
+          <div style="font-size:10px;color:var(--text3);margin-top:6px;">
+            Dashed line = 0.7 m/s community ambulation threshold. Derived from hallway sensor cadence.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Sensor-derived indicators</div>
+          <div id="c-stats"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- #main -->
+</div><!-- .app -->
+
+<script>
+let currentTab = 'patient';
+let currentScenario = 'high_independence';
+let data = {};
+let charts = {};
+
+// -----------------------------------------------------------------------
+// Scenario loading — fetches dashboard_data.json
+// In production: replace BASE_PATH with your server path or use bundled data
+// -----------------------------------------------------------------------
+const BASE_PATH = './output/';   // ← adjust to wherever your JSON files live
+
+async function loadScenario(scenario) {
+  currentScenario = scenario;
+  document.querySelectorAll('.sbn').forEach((b,i) => {
+    const names = ['high_independence','moderate_support','declining_function'];
+    b.classList.toggle('active', names[i] === scenario);
+  });
+
+  document.getElementById('loader').style.display = 'block';
+  document.getElementById('main').style.display = 'none';
+
+  try {
+    const res = await fetch(`${BASE_PATH}${scenario}.json`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  } catch (e) {
+    // Fallback: use bundled example data if fetch fails
+    data = FALLBACK_DATA[scenario];
+  }
+
+  document.getElementById('loader').style.display = 'none';
+  document.getElementById('main').style.display = 'block';
+  render();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['patient','family','care'][i] === tab);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  renderCharts();
+}
+
+// -----------------------------------------------------------------------
+// Rendering
+// -----------------------------------------------------------------------
+function adlColor(pct) {
+  if (pct >= 80) return '#3b7a2a';
+  if (pct >= 55) return '#b06e10';
+  return '#b02828';
+}
+function hmColor(pct) {
+  if (pct >= 80) return '#639922';
+  if (pct >= 55) return '#c8850e';
+  return '#c83030';
+}
+
+function render() {
+  const s = data.summary;
+  const ld = data.latest_day;
+  const adl = s.adl_scores;
+  const gait = s.gait_speed_ms;
+  const score = s.independence_score;
+
+  // ---- Patient view ----
+  const gaitNote = gait
+    ? (gait >= 0.7 ? 'Walking speed is within your target range. Keep it up!'
+       : gait >= 0.5 ? 'Walking speed has decreased a little this week. Your care team has been informed.'
+       : 'Your walking pace has changed significantly. Please contact your care team.')
+    : 'Insufficient movement data this week.';
+
+  document.getElementById('p-metrics').innerHTML = [
+    { lbl: 'Activities completed', val: score+'%', tr: score>=80?'↑ On track':score>=55?'· Partial':'↓ Below target', dir: score>=80?'up':score>=55?'neutral':'down' },
+    { lbl: 'Steps today', val: ld.steps.toLocaleString(), tr: ld.steps>=3000?'↑ Goal reached':'· Goal: 3,000', dir: ld.steps>=3000?'up':'neutral' },
+    { lbl: 'Medication', val: ld.med_taken?'Done':'Check', tr: ld.med_taken?'Taken today':'Not detected today', dir: ld.med_taken?'up':'down' },
+    { lbl: 'Kitchen activity', val: Math.round(ld.kitchen_min)+'m', tr: ld.kitchen_min>=25?'↑ Good':'· Low today', dir: ld.kitchen_min>=25?'up':'neutral' },
+  ].map(m => `<div class="mc"><div class="lbl">${m.lbl}</div><div class="val">${m.val}</div><div class="tr ${m.dir}">${m.tr}</div></div>`).join('');
+
+  document.getElementById('p-adl').innerHTML = Object.entries(adl).map(([k,v]) => `
+    <div class="adl-row">
+      <div class="adl-lbl">${fmtAdl(k)}</div>
+      <div class="adl-bg"><div class="adl-fill" style="width:${v}%;background:${adlColor(v)};"></div></div>
+      <div class="adl-pct">${v}%</div>
+    </div>`).join('');
+
+  const tl = ld.timeline && ld.timeline.length
+    ? ld.timeline
+    : [{ time: s.avg_wake_time || '—', label: 'First activity detected', room: 'home', adl: 'other' }];
+
+  document.getElementById('p-timeline').innerHTML = tl.map((t,i) => `
+    <div class="tl-item">
+      <div class="tl-time">${t.time}</div>
+      <div class="tl-col"><div class="tl-dot" style="background:${adlColor(70)};"></div><div class="tl-line"></div></div>
+      <div class="tl-body"><div class="tl-event">${t.label}</div><div class="tl-detail">${t.room.replace('_',' ')}</div></div>
+    </div>`).join('');
+
+  document.getElementById('p-alerts').innerHTML = (data.alerts.patient || [])
+    .map(a => `<div class="alert ${a.type}"><div class="al">${a.label}</div>${a.detail}</div>`).join('');
+
+  document.getElementById('p-gait-note').textContent = gaitNote;
+
+  // ---- Family view ----
+  document.getElementById('f-metrics').innerHTML = [
+    { lbl: 'Today at a glance', val: score>=80?'Good':score>=55?'Check in':'Urgent', dir: score>=80?'up':score>=55?'neutral':'down' },
+    { lbl: 'Average wake time', val: s.avg_wake_time, dir: 'neutral' },
+    { lbl: 'Kitchen activity', val: Math.round(s.avg_kitchen_min)+'m/day', dir: s.avg_kitchen_min>=20?'up':'down' },
+    { lbl: 'Bathroom visits', val: s.avg_bathroom_visits+'/day', dir: s.avg_bathroom_visits>=4?'up':'down' },
+  ].map(m => `<div class="mc"><div class="lbl">${m.lbl}</div><div class="val" style="font-size:${m.val.length>8?'16px':'22px'}">${m.val}</div><div class="tr ${m.dir||'neutral'}"> </div></div>`).join('');
+
+  document.getElementById('f-alerts').innerHTML = (data.alerts.family || [])
+    .map(a => `<div class="alert ${a.type}"><div class="al">${a.label}</div>${a.detail}</div>`).join('');
+
+  const wdays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const hm = data.weekly_heatmap || [];
+  document.getElementById('f-hm-days').innerHTML = wdays.map(d =>
+    `<span style="display:inline-block;width:${100/7}%;text-align:center;font-size:10px;color:var(--text3);">${d}</span>`).join('');
+  document.getElementById('f-heatmap').innerHTML = hm.map(d =>
+    `<div class="hm-cell" style="background:${hmColor(d.score)}" title="${d.date}: ${d.score}%">${d.score}%</div>`).join('');
+
+  // ---- Care team view ----
+  document.getElementById('c-metrics').innerHTML = [
+    { lbl: 'Independence score', val: score+'%', tr: (score>=80?'↑':score>=55?'·':'↓')+' '+score+'% 7-day avg', dir: score>=80?'up':score>=55?'neutral':'down' },
+    { lbl: 'Avg gait speed', val: gait?gait+' m/s':'N/A', tr: gait?(gait>=0.7?'↑ Above threshold':'↓ Below 0.7 m/s'):'Insufficient data', dir: gait&&gait>=0.7?'up':'down' },
+    { lbl: 'Avg kitchen activity', val: Math.round(s.avg_kitchen_min)+'m/day', tr: s.avg_kitchen_min>=20?'Adequate':'↓ Low — nutrition risk', dir: s.avg_kitchen_min>=20?'up':'down' },
+    { lbl: 'Clinical alerts', val: (data.alerts.care||[]).length+'', tr: 'Active flags', dir: (data.alerts.care||[]).some(a=>a.type==='danger')?'down':'neutral' },
+  ].map(m => `<div class="mc"><div class="lbl">${m.lbl}</div><div class="val">${m.val}</div><div class="tr ${m.dir}">${m.tr}</div></div>`).join('');
+
+  document.getElementById('c-adl').innerHTML = Object.entries(adl).map(([k,v]) => `
+    <div class="adl-row">
+      <div class="adl-lbl">${fmtAdl(k)}</div>
+      <div class="adl-bg"><div class="adl-fill" style="width:${v}%;background:${adlColor(v)};"></div></div>
+      <div class="adl-pct">${v}%</div>
+    </div>`).join('');
+
+  document.getElementById('c-alerts').innerHTML = (data.alerts.care || [])
+    .map(a => `<div class="alert ${a.type}"><div class="al">${a.label}</div>${a.detail}</div>`).join('');
+
+  document.getElementById('c-stats').innerHTML = [
+    { n: 'Avg wake time',             v: s.avg_wake_time || 'N/A' },
+    { n: 'Sleep duration (proxy)',     v: s.avg_sleep_hours ? Math.round(s.avg_sleep_hours)+'h /day' : 'N/A' },
+    { n: 'Kitchen activity',           v: Math.round(s.avg_kitchen_min)+' min/day' },
+    { n: 'Bathroom visits',            v: s.avg_bathroom_visits+' /day' },
+    { n: 'Gait speed (sensor proxy)', v: gait ? gait+' m/s' : 'N/A' },
+    { n: 'Days analyzed',             v: data.meta.days_analyzed },
+  ].map(r => `<div class="stat-row"><span class="sn">${r.n}</span><span class="sv">${r.v}</span></div>`).join('');
+
+  renderCharts();
+}
+
+function fmtAdl(k) {
+  return { self_care:'Self-care', meal_prep:'Meal prep', medication:'Medication',
+           mobility:'Mobility', home_tasks:'Home tasks' }[k] || k;
+}
+
+function renderCharts() {
+  Object.values(charts).forEach(c => c && c.destroy());
+  charts = {};
+
+  const gait = data.summary.gait_speed_ms;
+  const h4w  = data.history_4w || [];
+  const gs   = data.gait_series || [];
+
+  if (currentTab === 'patient') {
+    const ctx = document.getElementById('p-gait-chart');
+    if (ctx) charts.pg = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+        datasets: [{
+          label: 'Movement (steps)',
+          data: (data.weekly_heatmap||[]).map(d=>d.steps),
+          borderColor: '#2f7fc1', backgroundColor: 'rgba(47,127,193,0.08)',
+          tension: 0.4, pointRadius: 4, borderWidth: 2, fill: true
+        }]
+      },
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false} },
+        scales:{ y:{beginAtZero:true, ticks:{font:{size:10},color:'#9e9e99'}},
+                 x:{ticks:{font:{size:10},color:'#9e9e99'}} } }
+    });
+  }
+
+  if (currentTab === 'family') {
+    const ctx2 = document.getElementById('f-trend-chart');
+    if (ctx2 && h4w.length) charts.ft = new Chart(ctx2, {
+      type: 'line',
+      data: {
+        labels: h4w.map(w=>w.week_label),
+        datasets: [
+          { label:'Mobility',   data:h4w.map(w=>w.mobility),  borderColor:'#2f7fc1', tension:0.3, pointRadius:4, borderWidth:2 },
+          { label:'Meal prep',  data:h4w.map(w=>w.meal_prep), borderColor:'#3b7a2a', tension:0.3, pointRadius:4, borderWidth:2 },
+          { label:'Self-care',  data:h4w.map(w=>w.self_care), borderColor:'#8b5ea2', tension:0.3, pointRadius:4, borderWidth:2 },
+          { label:'Overall',    data:h4w.map(w=>w.overall),   borderColor:'#b06e10', borderDash:[4,3], tension:0.3, pointRadius:4, borderWidth:2 },
+        ]
+      },
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ display:true, position:'bottom', labels:{font:{size:11},boxWidth:12,padding:12} } },
+        scales:{ y:{min:0,max:100,ticks:{font:{size:10},color:'#9e9e99'}},
+                 x:{ticks:{font:{size:10},color:'#9e9e99'}} } }
+    });
+  }
+
+  if (currentTab === 'care') {
+    const ctx3 = document.getElementById('c-gait-chart');
+    if (ctx3 && gs.length) charts.cg = new Chart(ctx3, {
+      type: 'line',
+      data: {
+        labels: gs.map(w=>w.week),
+        datasets: [
+          { label:'Gait speed (m/s)', data:gs.map(w=>w.speed),
+            borderColor:'#2f7fc1', backgroundColor:'rgba(47,127,193,0.07)',
+            tension:0.4, pointRadius:3, borderWidth:2, fill:true },
+          { label:'Threshold (0.7 m/s)', data:Array(gs.length).fill(0.7),
+            borderColor:'#c83030', borderDash:[5,4], pointRadius:0, borderWidth:1.5 }
+        ]
+      },
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ display:true, position:'bottom', labels:{font:{size:11},boxWidth:12,padding:12} } },
+        scales:{ y:{min:0.1,max:1.0,ticks:{font:{size:10},color:'#9e9e99',stepSize:0.1}},
+                 x:{ticks:{font:{size:10},color:'#9e9e99'}} } }
+    });
+  }
+}
+
+// -----------------------------------------------------------------------
+// Fallback data (embedded — works offline / without a server)
+// -----------------------------------------------------------------------
+const FALLBACK_DATA = {
+  high_independence: {"meta":{"scenario":"high_independence","days_analyzed":30},"summary":{"independence_score":88,"adl_scores":{"self_care":92,"meal_prep":87,"medication":95,"mobility":84,"home_tasks":78},"avg_steps":3240,"avg_kitchen_min":36,"avg_bathroom_visits":6.2,"avg_sleep_hours":7.3,"avg_wake_time":"07:08 AM","gait_speed_ms":0.74},"history_4w":[{"week_label":"Week 1","self_care":80,"meal_prep":78,"medication":88,"mobility":76,"home_tasks":70,"overall":78},{"week_label":"Week 2","self_care":84,"meal_prep":82,"medication":90,"mobility":80,"home_tasks":74,"overall":82},{"week_label":"Week 3","self_care":88,"meal_prep":85,"medication":93,"mobility":82,"home_tasks":76,"overall":85},{"week_label":"Week 4","self_care":92,"meal_prep":87,"medication":95,"mobility":84,"home_tasks":78,"overall":87}],"weekly_heatmap":[{"date":"2024-01-24","score":85,"steps":3100},{"date":"2024-01-25","score":88,"steps":3200},{"date":"2024-01-26","score":87,"steps":3050},{"date":"2024-01-27","score":90,"steps":3400},{"date":"2024-01-28","score":89,"steps":3150},{"date":"2024-01-29","score":91,"steps":3500},{"date":"2024-01-30","score":88,"steps":3240}],"gait_series":[{"week":"W1","speed":0.68},{"week":"W2","speed":0.69},{"week":"W3","speed":0.70},{"week":"W4","speed":0.71},{"week":"W5","speed":0.72},{"week":"W6","speed":0.73},{"week":"W7","speed":0.73},{"week":"W8","speed":0.74},{"week":"W9","speed":0.74},{"week":"W10","speed":0.75},{"week":"W11","speed":0.74},{"week":"W12","speed":0.74}],"alerts":{"patient":[{"type":"success","label":"Great week!","detail":"You completed 88% of your daily activities. Keep it up."}],"family":[{"type":"success","label":"Margaret is doing well","detail":"Routines and mobility both on track this week"},{"type":"info","label":"Walking goal reached most days","detail":"Averaging 3,240 steps per day this week"}],"care":[{"type":"success","label":"Rehabilitation targets on track","detail":"Independence 88%, gait 0.74 m/s — both within target range"},{"type":"info","label":"Medication review window","detail":"Anticoagulant refill opens in 4 days"}]},"latest_day":{"date":"2024-01-30","timeline":[{"time":"07:02","label":"Woke up","room":"bedroom","adl":"other"},{"time":"07:20","label":"Morning medication","room":"bathroom","adl":"medication"},{"time":"08:10","label":"Breakfast prepared","room":"kitchen","adl":"meal_prep"},{"time":"09:45","label":"Walking session","room":"hallway","adl":"mobility"},{"time":"12:15","label":"Lunch prepared","room":"kitchen","adl":"meal_prep"}],"adl":{"self_care":92,"meal_prep":88,"medication":100,"mobility":85,"home_tasks":78},"steps":3240,"kitchen_min":38,"med_taken":true}},
+  moderate_support: {"meta":{"scenario":"moderate_support","days_analyzed":30},"summary":{"independence_score":64,"adl_scores":{"self_care":68,"meal_prep":52,"medication":71,"mobility":60,"home_tasks":45},"avg_steps":1180,"avg_kitchen_min":10,"avg_bathroom_visits":4.2,"avg_sleep_hours":9.5,"avg_wake_time":"08:52 AM","gait_speed_ms":0.58},"history_4w":[{"week_label":"Week 1","self_care":80,"meal_prep":72,"medication":85,"mobility":74,"home_tasks":60,"overall":74},{"week_label":"Week 2","self_care":76,"meal_prep":65,"medication":80,"mobility":70,"home_tasks":55,"overall":69},{"week_label":"Week 3","self_care":72,"meal_prep":58,"medication":74,"mobility":64,"home_tasks":50,"overall":64},{"week_label":"Week 4","self_care":68,"meal_prep":52,"medication":71,"mobility":60,"home_tasks":45,"overall":59}],"weekly_heatmap":[{"date":"2024-01-24","score":68,"steps":1400},{"date":"2024-01-25","score":65,"steps":1200},{"date":"2024-01-26","score":62,"steps":1050},{"date":"2024-01-27","score":64,"steps":1180},{"date":"2024-01-28","score":60,"steps":900},{"date":"2024-01-29","score":62,"steps":1100},{"date":"2024-01-30","score":64,"steps":1180}],"gait_series":[{"week":"W1","speed":0.70},{"week":"W2","speed":0.68},{"week":"W3","speed":0.67},{"week":"W4","speed":0.65},{"week":"W5","speed":0.64},{"week":"W6","speed":0.62},{"week":"W7","speed":0.61},{"week":"W8","speed":0.60},{"week":"W9","speed":0.59},{"week":"W10","speed":0.58},{"week":"W11","speed":0.59},{"week":"W12","speed":0.58}],"alerts":{"patient":[{"type":"warn","label":"Your walking pace has changed","detail":"You've been moving more slowly this week. Your care team has been notified."},{"type":"info","label":"Medication reminder","detail":"Remember to take your evening medication with dinner."}],"family":[{"type":"warn","label":"Waking up later than usual","detail":"Margaret has been waking 60–90 min later than her normal time"},{"type":"danger","label":"Some medications being missed","detail":"Smart box shows 2–3 missed doses this week — worth a check-in"},{"type":"warn","label":"Less movement than usual","detail":"Averaging 1,180 steps/day vs. her usual 2,800+"}],"care":[{"type":"warn","label":"Gait speed declining — below 0.7 m/s threshold","detail":"Current avg 0.58 m/s — persistent for 10 days, fall risk elevated"},{"type":"danger","label":"Medication adherence 71% — below target","detail":"Anticoagulant misses detected — stroke recurrence risk"},{"type":"warn","label":"Nutritional intake concern","detail":"Kitchen active avg 10 min/day (was 36) — meal preparation declining"}]},"latest_day":{"date":"2024-01-30","timeline":[{"time":"08:48","label":"Woke up (late)","room":"bedroom","adl":"other"},{"time":"09:30","label":"Morning medication skipped","room":"bathroom","adl":"medication"},{"time":"10:20","label":"Breakfast — partial prep","room":"kitchen","adl":"meal_prep"},{"time":"11:15","label":"Short walk","room":"hallway","adl":"mobility"}],"adl":{"self_care":68,"meal_prep":52,"medication":71,"mobility":60,"home_tasks":45},"steps":1180,"kitchen_min":10,"med_taken":false}},
+  declining_function: {"meta":{"scenario":"declining_function","days_analyzed":30},"summary":{"independence_score":31,"adl_scores":{"self_care":28,"meal_prep":12,"medication":25,"mobility":38,"home_tasks":8},"avg_steps":340,"avg_kitchen_min":4,"avg_bathroom_visits":2.8,"avg_sleep_hours":12.1,"avg_wake_time":"10:42 AM","gait_speed_ms":0.38},"history_4w":[{"week_label":"Week 1","self_care":70,"meal_prep":58,"medication":62,"mobility":64,"home_tasks":40,"overall":59},{"week_label":"Week 2","self_care":55,"meal_prep":40,"medication":48,"mobility":52,"home_tasks":28,"overall":45},{"week_label":"Week 3","self_care":40,"meal_prep":24,"medication":35,"mobility":44,"home_tasks":16,"overall":32},{"week_label":"Week 4","self_care":28,"meal_prep":12,"medication":25,"mobility":38,"home_tasks":8,"overall":22}],"weekly_heatmap":[{"date":"2024-01-24","score":35,"steps":480},{"date":"2024-01-25","score":30,"steps":320},{"date":"2024-01-26","score":28,"steps":290},{"date":"2024-01-27","score":32,"steps":400},{"date":"2024-01-28","score":29,"steps":280},{"date":"2024-01-29","score":30,"steps":310},{"date":"2024-01-30","score":31,"steps":340}],"gait_series":[{"week":"W1","speed":0.68},{"week":"W2","speed":0.62},{"week":"W3","speed":0.56},{"week":"W4","speed":0.50},{"week":"W5","speed":0.46},{"week":"W6","speed":0.44},{"week":"W7","speed":0.42},{"week":"W8","speed":0.40},{"week":"W9","speed":0.39},{"week":"W10","speed":0.38},{"week":"W11","speed":0.37},{"week":"W12","speed":0.38}],"alerts":{"patient":[{"type":"warn","label":"Your walking pace has changed significantly","detail":"Please contact your care team. They have already been alerted and will reach out soon."}],"family":[{"type":"danger","label":"Fall detected yesterday at 11:10 AM","detail":"Hallway pressure sensor triggered — care team notified, follow-up needed urgently"},{"type":"danger","label":"5 of 7 medications missed this week","detail":"Including anticoagulant — please check in urgently"},{"type":"danger","label":"Very little movement or eating","detail":"Only 340 steps/day and almost no kitchen activity — Margaret may need immediate help"},{"type":"warn","label":"Sleeping much more than usual","detail":"Waking 4+ hours later than baseline for 5 consecutive days"}],"care":[{"type":"danger","label":"Fall confirmed — hallway sensor (yesterday)","detail":"Rapid lateral pressure shift detected. No secondary falls in 24h. Assess for injury."},{"type":"danger","label":"Gait speed 0.38 m/s — 5-week decline","detail":"Well below household ambulation threshold. Urgent PT reassessment recommended."},{"type":"danger","label":"Anticoagulant adherence 25% this week","detail":"Critical stroke recurrence risk. Immediate medication management needed."},{"type":"danger","label":"Nutritional/hydration risk","detail":"Kitchen active <5 min/day × 4 days. Bathroom visits 2.8/day (normal: 5–8)."},{"type":"warn","label":"Circadian disruption — possible post-stroke fatigue/depression","detail":"Sleep proxy >12h/day, wake time 4h past baseline × 5 days. PHQ-9 screening indicated."}]},"latest_day":{"date":"2024-01-30","timeline":[{"time":"10:55","label":"Woke up (very late)","room":"bedroom","adl":"other"},{"time":"11:10","label":"Fall detected","room":"hallway","adl":"mobility"},{"time":"15:00","label":"Brief walk","room":"hallway","adl":"mobility"}],"adl":{"self_care":28,"meal_prep":12,"medication":25,"mobility":38,"home_tasks":8},"steps":340,"kitchen_min":4,"med_taken":false}}
+};
+
+// Start
+loadScenario('high_independence');
+</script>
+</body>
+</html>
